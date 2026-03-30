@@ -1,11 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AuthForm from '../components/auth/AuthForm';
 import useAuth from '../hooks/useAuth';
 
 const Signup = () => {
-  const { signup } = useAuth();
+  const { signup, isAuthenticated } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const navigate = useNavigate();
+
+  // If the user is already authenticated, send to dashboard to avoid signup page staying open.
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   const fields = [
     { name: 'fullName', label: 'Full Name', type: 'text', placeholder: 'Your Full Name', required: true },
@@ -33,12 +42,11 @@ const Signup = () => {
     try {
       const result = await signup(values);
       if (result.success) {
-        // Success - user will be redirected by the auth state change
-        // For now, show mock success message
-        alert(`Account created for ${values.fullName} (mock)`);
-      } else {
-        setError(result.error || 'Signup failed. Please try again.');
+        // After signup success, user is authenticated and we navigate to onboarding.
+        navigate('/onboarding', { replace: true });
+        return;
       }
+      setError(result.error || 'Signup failed. Please try again.');
     } catch (err) {
       setError('An unexpected error occurred. Please try again.');
       console.error('Signup error:', err);

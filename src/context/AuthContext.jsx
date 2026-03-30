@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { auth } from '../services/firebase';
+import { auth, db } from '../services/firebase';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -7,6 +7,8 @@ import {
   onAuthStateChanged,
   updateProfile,
 } from 'firebase/auth';
+import { fetchUserDoc } from '../services/userService';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 const AuthContext = createContext(null);
 
@@ -15,16 +17,31 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        const userData = {
-          id: firebaseUser.uid,
-          name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Techie',
-          email: firebaseUser.email,
-          emailVerified: firebaseUser.emailVerified,
-          photoURL: firebaseUser.photoURL,
-        };
-        setUser(userData);
+        // Load additional profile and onboarding state from Firestore
+        try {
+          const { profile, onboardingCompleted } = await fetchUserDoc(firebaseUser.uid);
+          const userData = {
+            id: firebaseUser.uid,
+            name: firebaseUser.displayName || profile?.fullName || firebaseUser.email?.split('@')[0] || 'Techie',
+            email: firebaseUser.email,
+            emailVerified: firebaseUser.emailVerified,
+            photoURL: firebaseUser.photoURL,
+            onboardingCompleted,
+          };
+          setUser(userData);
+        } catch (error) {
+          console.error('Failed to fetch user document in AuthContext:', error);
+          setUser({
+            id: firebaseUser.uid,
+            name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Techie',
+            email: firebaseUser.email,
+            emailVerified: firebaseUser.emailVerified,
+            photoURL: firebaseUser.photoURL,
+            onboardingCompleted: false,
+          });
+        }
       } else {
         setUser(null);
       }
@@ -60,6 +77,16 @@ export const AuthProvider = ({ children }) => {
       const firebaseUser = userCredential.user;
       await updateProfile(firebaseUser, { displayName: fullName });
 
+      const profileData = {
+        uid: firebaseUser.uid,
+        fullName,
+        email: firebaseUser.email,
+        createdAt: serverTimestamp(),
+      };
+
+      const userDocRef = doc(db, 'users', firebaseUser.uid);
+      await setDoc(userDocRef, profileData, { merge: true });
+
       const userData = {
         id: firebaseUser.uid,
         name: fullName,
@@ -73,6 +100,13 @@ export const AuthProvider = ({ children }) => {
       console.error('Signup error:', error);
       return { success: false, error: error.message || 'Signup failed.' };
     }
+  };
+
+  const markOnboardingCompleted = () => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      return { ...prev, onboardingCompleted: true };
+    });
   };
 
   const logout = async () => {
@@ -95,6 +129,7 @@ export const AuthProvider = ({ children }) => {
     login,
     signup,
     logout,
+    markOnboardingCompleted,
   };
 
   return (

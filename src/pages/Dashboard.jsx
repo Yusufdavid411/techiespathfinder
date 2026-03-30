@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import useAuth from '../hooks/useAuth';
+import { fetchUserDoc } from '../services/userService';
 import RecommendedPathCard from '../components/dashboard/RecommendedPathCard';
 import Roadmap from '../components/dashboard/Roadmap';
 import ProgressTracker from '../components/dashboard/ProgressTracker';
@@ -31,7 +32,37 @@ const mockRecommendation = {
 
 const Dashboard = () => {
   const { user } = useAuth();
-  const welcomeName = user?.name || mockUserData.fullName;
+  const [profile, setProfile] = useState(null);
+  const [onboarding, setOnboarding] = useState(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [profileError, setProfileError] = useState(null);
+
+  const welcomeName = (profile?.fullName || user?.name || mockUserData.fullName);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setLoadingProfile(false);
+      return;
+    }
+
+    const loadProfile = async () => {
+      setLoadingProfile(true);
+      setProfileError(null);
+
+      try {
+        const { profile: userProfile, onboarding: onboardingData } = await fetchUserDoc(user.id);
+        setProfile(userProfile);
+        setOnboarding(onboardingData);
+      } catch (error) {
+        console.error('Failed to fetch profile:', error);
+        setProfileError(error.message || 'Could not load profile');
+      } finally {
+        setLoadingProfile(false);
+      }
+    };
+
+    loadProfile();
+  }, [user]);
 
   return (
     <section className="dashboard-page">
@@ -39,6 +70,28 @@ const Dashboard = () => {
         <h1>Welcome back, {welcomeName} 👋</h1>
         <p>Continue your path to becoming a technology professional.</p>
       </header>
+
+      {loadingProfile ? (
+        <div className="dashboard-loading">Loading your profile...</div>
+      ) : profileError ? (
+        <div className="dashboard-error">Error loading profile: {profileError}</div>
+      ) : (
+        <div className="dashboard-user-info">
+          <p><strong>Profile:</strong> {profile?.fullName || 'Unknown'} ({profile?.email || 'No email'})</p>
+          <p><strong>Joined:</strong> {profile?.createdAt ? profile.createdAt.toLocaleDateString() : 'N/A'}</p>
+          {onboarding ? (
+            <div className="onboarding-summary">
+              <h3>Your Onboarding Answers</h3>
+              <p><strong>Interests:</strong> {onboarding.interests?.join(', ') || 'Not set'}</p>
+              <p><strong>Experience Level:</strong> {onboarding.experienceLevel || 'Not set'}</p>
+              <p><strong>Weekly Availability:</strong> {onboarding.weeklyAvailability || 'Not set'}</p>
+              <p><strong>Goal:</strong> {onboarding.goal || 'Not set'}</p>
+            </div>
+          ) : (
+            <p>No onboarding data saved yet.</p>
+          )}
+        </div>
+      )}
 
       <div className="dashboard-grid">
         <RecommendedPathCard path={mockRecommendation.path} reason={mockRecommendation.reason} />

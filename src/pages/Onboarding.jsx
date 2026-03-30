@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuthContext } from '../context/AuthContext';
+import { saveOnboardingAnswers } from '../services/onboarding';
 import StepHeader from '../components/onboarding/StepHeader';
 import StepOption from '../components/onboarding/StepOption';
 
@@ -25,12 +28,41 @@ const Onboarding = () => {
   const nextStep = () => setStep((p) => Math.min(p + 1, 5));
   const prevStep = () => setStep((p) => Math.max(p - 1, 1));
 
+  const { user, markOnboardingCompleted } = useAuthContext();
+  const navigate = useNavigate();
+  const [saving, setSaving] = useState(false);
+
   const recommendedPath = () => {
     if (selectedInterests.includes('AI') || selectedInterests.includes('data')) return 'AI/Machine Learning Path';
     if (selectedInterests.includes('security')) return 'Cybersecurity Path';
     if (selectedInterests.includes('design')) return 'UI/UX Design Path';
     if (selectedInterests.includes('business')) return 'Product Management Path';
     return 'Full Stack Engineering Path';
+  };
+
+  const handleFinish = async () => {
+    if (!user?.id) {
+      alert('Unable to save onboarding: user not available.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await saveOnboardingAnswers(user.id, {
+        interests: selectedInterests,
+        experienceLevel: experience,
+        weeklyAvailability: availability,
+        goal,
+      });
+      // mark client-side auth state as complete and navigate to dashboard
+      markOnboardingCompleted();
+      navigate('/dashboard', { replace: true });
+    } catch (error) {
+      console.error('Onboarding save failed:', error);
+      alert('Could not save onboarding data. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const renderStepContent = () => {
@@ -148,8 +180,8 @@ const Onboarding = () => {
               Next
             </button>
           ) : (
-            <button type="button" className="button primary" onClick={() => alert('Onboarding complete (mock)')}>
-              Finish
+            <button type="button" className="button primary" onClick={handleFinish} disabled={saving}>
+              {saving ? 'Saving...' : 'Finish'}
             </button>
           )}
         </div>
