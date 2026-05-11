@@ -108,11 +108,24 @@ export const impactCompanies = [
     description:
       "Supported with online presence, brand visibility, and digital growth setup.",
     image: "/images/ahava.jpg",
-    link: "#",
+    link: "https://ahava-kitchen.vercel.app/",
   },
 ];
 
 export const teamMembers = [
+  {
+    name: "Mr PathFinder",
+    role: "Founder / Lead Visionary",
+    bio: "Leading the mission to help young people discover their path in technology and build practical digital confidence.",
+    image: "/images/david.jpg",
+    socials: {
+      facebook: "#",
+      instagram: "#",
+      linkedin: "#",
+      x: "#",
+    },
+  },
+
   {
     name: "Mr PathFinder",
     role: "Founder / Lead Visionary",
